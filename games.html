@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Card Game Engine — E.J. Mungovan</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400&family=EB+Garamond:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#232018;--ink-mid:#2e2a24;--paper:#ede8dc;
+  --teal:#5abfb0;--warm:#c4993e;--orange:#d4845a;--dim:#8a7d6a;
+  --red:#c45a5a;--border:rgba(90,191,176,0.15);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--ink-mid);color:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.5}
+
+/* ── NAV ── */
+.site-header{padding:0.8rem 1.4rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--ink)}
+.site-title{font-family:'EB Garamond',serif;font-size:1.05rem}
+.site-title em{color:var(--orange);font-style:italic}
+.back-link{font-size:0.55rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--dim);text-decoration:none;transition:color .2s}
+.back-link:hover{color:var(--teal)}
+.tabs{display:flex;background:var(--ink);border-bottom:1px solid var(--border);padding:0 1.4rem;gap:0}
+.tab-btn{padding:0.65rem 1.1rem;font-family:'IBM Plex Mono',monospace;font-size:0.58rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--dim);background:transparent;border:none;border-bottom:2px solid transparent;cursor:pointer;transition:all .15s}
+.tab-btn.active{color:var(--teal);border-bottom-color:var(--teal)}
+.tab-btn:hover:not(.active){color:var(--paper)}
+.game-wrap{display:none;padding:1rem 1.4rem 2rem;max-width:860px;margin:0 auto}
+.game-wrap.active{display:block}
+
+/* ── CARDS ── */
+.card{
+  display:inline-flex;flex-direction:column;justify-content:space-between;
+  width:58px;height:82px;background:#f5f0e8;border:1px solid #c8c0b0;
+  border-radius:6px;padding:5px 6px;user-select:none;position:relative;
+  flex-shrink:0;transition:transform .15s,box-shadow .15s;
+}
+.card .top{display:flex;flex-direction:column;line-height:1.1}
+.card .bot{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;transform:rotate(180deg)}
+.card .center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:1.3rem;line-height:1}
+.card .rank{font-size:0.72rem;font-weight:700}
+.card .suit{font-size:0.65rem}
+.card.red .rank,.card.red .suit,.card.red .center{color:#b91c1c}
+.card.black .rank,.card.black .suit,.card.black .center{color:#1a1008}
+.card.back{
+  background:repeating-linear-gradient(135deg,#2a261e,#2a261e 4px,#1e1b14 4px,#1e1b14 8px);
+  border-color:#4a4035;cursor:default;
+}
+.card.back .top,.card.back .bot,.card.back .center{visibility:hidden}
+.card.face-down{transform:rotateY(90deg);opacity:0}
+.card.selected{transform:translateY(-14px)!important;box-shadow:0 6px 20px rgba(90,191,176,0.5);border-color:var(--teal)}
+.card.playable{cursor:pointer}
+.card.playable:hover{transform:translateY(-8px);box-shadow:0 4px 12px rgba(90,191,176,0.3)}
+.card.sm{width:44px;height:62px;padding:4px 5px;border-radius:5px}
+.card.sm .rank{font-size:0.6rem}
+.card.sm .suit{font-size:0.55rem}
+.card.sm .center{font-size:1rem}
+.card.xs{width:32px;height:46px;padding:3px 4px;border-radius:4px}
+.card.xs .rank{font-size:0.5rem}
+.card.xs .suit{font-size:0.48rem}
+.card.xs .center{font-size:0.8rem}
+
+/* ── FANNED HAND ── */
+.fan{position:relative;height:110px;display:flex;align-items:flex-end}
+.fan .card{position:absolute;bottom:0;transform-origin:bottom center;transition:transform .2s,box-shadow .2s}
+.fan .card.playable:hover{z-index:20!important}
+.fan-label{font-size:0.5rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+
+/* ── LAYOUT HELPERS ── */
+.row{display:flex;gap:0.7rem;align-items:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:0.5rem}
+.zone{background:rgba(0,0,0,0.18);border:1px solid var(--border);border-radius:6px;padding:0.8rem;min-height:70px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.zone-label{font-size:0.5rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.divider{height:1px;background:var(--border);margin:0.7rem 0}
+.msg{font-family:'EB Garamond',serif;font-size:1rem;color:var(--paper);min-height:1.4rem;line-height:1.5}
+.msg em{font-style:italic;color:var(--teal)}
+.msg.bad em{color:var(--red)}
+.msg.warn em{color:var(--warm)}
+
+/* ── BUTTONS ── */
+.btn{font-family:'IBM Plex Mono',monospace;font-size:0.58rem;letter-spacing:0.1em;text-transform:uppercase;padding:7px 16px;border:1px solid var(--teal);color:var(--teal);background:transparent;cursor:pointer;transition:all .15s;border-radius:2px}
+.btn:hover:not(:disabled){background:rgba(90,191,176,0.1)}
+.btn:disabled{opacity:0.3;cursor:not-allowed;pointer-events:none}
+.btn.w{border-color:var(--warm);color:var(--warm)}
+.btn.w:hover{background:rgba(196,153,62,0.1)}
+.btn.r{border-color:var(--red);color:var(--red)}
+.btn.r:hover{background:rgba(196,90,90,0.1)}
+.btn.big{font-size:0.65rem;padding:10px 24px}
+.action-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin:0.6rem 0}
+
+/* ── BADGES ── */
+.badge{font-size:0.55rem;letter-spacing:0.08em;padding:3px 8px;border:1px solid var(--border);color:var(--dim);display:inline-block}
+.badge.hi{border-color:var(--teal);color:var(--teal)}
+.badge.wa{border-color:var(--warm);color:var(--warm)}
+.badge.re{border-color:var(--red);color:var(--red)}
+
+/* ── BET INPUT ── */
+.bet-input{width:72px;background:var(--ink);border:1px solid var(--border);color:var(--paper);padding:5px 8px;font-family:'IBM Plex Mono',monospace;font-size:0.65rem;border-radius:2px;text-align:center}
+
+/* ── INSTRUCTION OVERLAY ── */
+.howto{position:fixed;inset:0;background:rgba(10,9,7,0.92);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem}
+.howto-box{background:var(--ink);border:1px solid var(--border);max-width:480px;width:100%;padding:2rem;position:relative;max-height:90vh;overflow-y:auto}
+.howto-box h2{font-family:'EB Garamond',serif;font-size:1.4rem;color:var(--paper);margin-bottom:1rem}
+.howto-box h2 em{color:var(--teal);font-style:italic}
+.howto-box p{font-family:'EB Garamond',serif;font-size:0.92rem;color:rgba(237,232,220,0.8);line-height:1.75;margin-bottom:0.8rem}
+.howto-box ul{padding-left:1.2rem;margin-bottom:0.8rem}
+.howto-box li{font-family:'EB Garamond',serif;font-size:0.88rem;color:rgba(237,232,220,0.75);line-height:1.7;margin-bottom:0.3rem}
+.howto-box strong{color:var(--teal);font-weight:400}
+.howto-close{position:absolute;top:1rem;right:1rem;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--dim);background:transparent;border:1px solid var(--border);padding:4px 10px;cursor:pointer}
+.howto-close:hover{color:var(--paper)}
+.help-btn{font-family:'IBM Plex Mono',monospace;font-size:0.5rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--dim);background:transparent;border:1px solid var(--border);padding:3px 8px;cursor:pointer;margin-left:auto}
+.help-btn:hover{color:var(--teal);border-color:var(--teal)}
+
+/* ── DICE ── */
+.die{width:64px;height:64px;flex-shrink:0;user-select:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.4));transition:transform .2s,filter .2s}
+.die.rolling{animation:dieroll .5s ease-out}
+@keyframes dieroll{0%{transform:rotate(0deg) scale(1)}25%{transform:rotate(15deg) scale(0.9)}50%{transform:rotate(-10deg) scale(1.05)}75%{transform:rotate(5deg) scale(0.95)}100%{transform:rotate(0deg) scale(1)}}
+.die.highlight svg rect{fill:#0d1e1c!important;stroke:var(--teal)!important}
+.die.highlight svg circle{fill:var(--teal)!important}
+.die.bad svg rect{fill:#1a0808!important;stroke:var(--red)!important}
+.die.bad svg circle{fill:var(--red)!important}
+
+/* ── BACCARAT ── */
+.bac-table{display:grid;grid-template-columns:1fr 80px 1fr;gap:0.8rem;align-items:start;margin:0.8rem 0}
+.bac-hand{text-align:center}
+.bac-hand-label{font-size:0.52rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.bac-hand-cards{display:flex;gap:4px;justify-content:center;min-height:86px;align-items:flex-end}
+.bac-score{font-size:1.8rem;color:var(--paper);text-align:center;line-height:1;margin-top:4px}
+.bac-score small{font-size:0.55rem;color:var(--dim);display:block;letter-spacing:0.1em;text-transform:uppercase;margin-top:2px}
+.bac-vs{text-align:center;font-family:'EB Garamond',serif;font-size:1.1rem;color:var(--dim);padding-top:30px}
+.bet-chips{display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;margin:0.5rem 0}
+.chip{width:38px;height:38px;border-radius:50%;border:2px solid;display:inline-flex;align-items:center;justify-content:center;font-size:0.52rem;cursor:pointer;font-weight:600;transition:transform .1s;user-select:none}
+.chip:hover{transform:scale(1.1)}
+.chip-5{border-color:#5abfb0;color:#5abfb0;background:rgba(90,191,176,0.1)}
+.chip-10{border-color:#c4993e;color:#c4993e;background:rgba(196,153,62,0.1)}
+.chip-25{border-color:#d4845a;color:#d4845a;background:rgba(212,132,90,0.1)}
+.chip-50{border-color:#c45a5a;color:#c45a5a;background:rgba(196,90,90,0.1)}
+.bet-display{font-size:1.2rem;color:var(--warm);min-width:60px;text-align:center}
+
+/* ── PRESIDENTS ── */
+.pres-opps{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:0.6rem}
+.pres-opp{text-align:center;min-width:80px}
+.opp-name-sm{font-size:0.5rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
+.opp-cards-sm{display:flex;gap:1px;justify-content:center;flex-wrap:wrap}
+.rank-pill{font-size:0.48rem;padding:2px 7px;border-radius:2px;letter-spacing:0.06em;text-transform:uppercase;margin-top:3px;display:inline-block}
+.rp-p{background:rgba(196,153,62,0.15);color:var(--warm);border:1px solid rgba(196,153,62,0.3)}
+.rp-v{background:rgba(90,191,176,0.1);color:var(--teal);border:1px solid var(--border)}
+.rp-n{background:rgba(138,125,106,0.1);color:var(--dim);border:1px solid rgba(138,125,106,0.2)}
+.rp-a{background:rgba(196,90,90,0.1);color:var(--red);border:1px solid rgba(196,90,90,0.2)}
+</style>
+</head>
+<body>
+
+<div class="site-header">
+  <div class="site-title">Card Game <em>Engine</em></div>
+  <a href="index.html" class="back-link">← portfolio</a>
+</div>
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('baccarat')">Punto Banco</button>
+  <button class="tab-btn" onclick="switchTab('holdem')">Texas Hold'em</button>
+  <button class="tab-btn" onclick="switchTab('presidents')">Presidents</button>
+  <button class="tab-btn" onclick="switchTab('ceelo')">C-Lo</button>
+</div>
+
+<div id="game-baccarat" class="game-wrap active"><div id="bac-root"></div></div>
+<div id="game-holdem"   class="game-wrap"><div id="hm-root"></div></div>
+<div id="game-presidents" class="game-wrap"><div id="pr-root"></div></div>
+<div id="game-ceelo"   class="game-wrap"><div id="cl-root"></div></div>
+
+<!-- ══ HOW-TO OVERLAYS ══ -->
+<div id="howto-baccarat" class="howto" style="display:none">
+  <div class="howto-box">
+    <button class="howto-close" onclick="closeHowto('baccarat')">✕ close</button>
+    <h2>Punto <em>Banco</em></h2>
+    <p>Baccarat is a game of pure chance — no decisions after you bet. Your only job is to choose <strong>where to put your money</strong>.</p>
+    <ul>
+      <li><strong>Player</strong> — bet the Player hand wins. Pays 1:1.</li>
+      <li><strong>Banker</strong> — bet the Banker hand wins. Pays 1:1 (minus 5% commission). Banker wins slightly more often.</li>
+      <li><strong>Tie</strong> — both hands equal. Pays 8:1. Rare. Tempting. Usually wrong.</li>
+    </ul>
+    <p>Card values: <strong>Ace = 1</strong>, <strong>2–9 = face value</strong>, <strong>10/J/Q/K = 0</strong>. Hand value is the last digit of the total — so 7+6=13, value is <strong>3</strong>. Closest to <strong>9</strong> wins.</p>
+    <p>Each hand starts with 2 cards. A <strong>natural 8 or 9</strong> ends play immediately. Otherwise a third card may be drawn automatically based on fixed tableau rules — no choices involved.</p>
+    <p>Use the chips to build your bet, pick your side, then hit <strong>Deal</strong>.</p>
+  </div>
+</div>
+
+<div id="howto-holdem" class="howto" style="display:none">
+  <div class="howto-box">
+    <button class="howto-close" onclick="closeHowto('holdem')">✕ close</button>
+    <h2>Texas <em>Hold'em</em></h2>
+    <p>You and 3 opponents each get <strong>2 private hole cards</strong>. Five <strong>community cards</strong> are dealt in stages. Make the best 5-card hand from any combination of your 2 and the 5 community cards.</p>
+    <p><strong>Stages:</strong> Preflop → Flop (3 community cards) → Turn (1 more) → River (1 more) → Showdown.</p>
+    <p>Between each stage there is a betting round. On your turn:</p>
+    <ul>
+      <li><strong>Check</strong> — no bet required, pass to next player.</li>
+      <li><strong>Call</strong> — match the current bet to stay in.</li>
+      <li><strong>Raise</strong> — increase the bet. Others must call or fold.</li>
+      <li><strong>Fold</strong> — give up your hand. You lose what you've put in.</li>
+      <li><strong>All In</strong> — bet everything you have.</li>
+    </ul>
+    <p><strong>Hand rankings</strong> (best to worst): Royal Flush · Straight Flush · Four of a Kind · Full House · Flush · Straight · Three of a Kind · Two Pair · Pair · High Card.</p>
+  </div>
+</div>
+
+<div id="howto-presidents" class="howto" style="display:none">
+  <div class="howto-box">
+    <button class="howto-close" onclick="closeHowto('presidents')">✕ close</button>
+    <h2><em>Presidents</em> & Assholes</h2>
+    <p>Get rid of all your cards first. The goal is simple — the last person holding cards loses.</p>
+
+    <p><strong>Card ranking</strong> (low → high):</p>
+    <p style="font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--teal);letter-spacing:0.05em;margin-bottom:0.8rem;">3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · J · Q · K · A · 2</p>
+    <p>Suits don't matter for rank. A 7♠ and a 7♥ are equal.</p>
+
+    <p><strong>On your turn:</strong></p>
+    <ul>
+      <li>If the pile is empty, <strong>lead anything</strong> — one card or multiple cards of the same rank.</li>
+      <li>To beat the pile, play the <strong>same number of cards</strong> at a <strong>higher rank</strong>. If two 8s are on the pile, you must play two of something higher.</li>
+      <li>If you can't or won't beat it, hit <strong>Pass</strong>.</li>
+      <li>When all other players pass, the pile clears and you lead fresh.</li>
+    </ul>
+
+    <p><strong>Special rules:</strong></p>
+    <ul>
+      <li><strong>2s</strong> — a 2 (or multiple 2s) beats anything and immediately clears the pile. You lead next.</li>
+      <li><strong>Revolution</strong> — play four of a kind and the ranking flips. 3 becomes the highest card, 2 the lowest. Another four of a kind flips it back.</li>
+    </ul>
+
+    <p><strong>Sort your hand</strong> using the buttons above your cards — by <strong>Rank</strong> to find playable sets, by <strong>Suit</strong> to count your spades or clubs.</p>
+
+    <p><strong>Roles carry over</strong> into the next round:</p>
+    <ul>
+      <li><strong>President</strong> (1st out) — plays first, receives the Asshole's two best cards.</li>
+      <li><strong>Vice President</strong> (2nd) — receives one card from Vice Asshole.</li>
+      <li><strong>Neutral</strong> (3rd) — no exchange.</li>
+      <li><strong>Vice Asshole</strong> (4th) — gives one card to Vice President.</li>
+      <li><strong>Asshole</strong> (last) — gives their two best cards to the President, deals next round.</li>
+    </ul>
+  </div>
+</div>
+
+<div id="howto-ceelo" class="howto" style="display:none">
+  <div class="howto-box">
+    <button class="howto-close" onclick="closeHowto('ceelo')">✕ close</button>
+    <h2>C-Lo <em>(Ceelo)</em></h2>
+    <p>A street dice game. You and one opponent each roll three dice. Best result wins the round. Bet chips before rolling.</p>
+    <p><strong>Results ranked best to worst:</strong></p>
+    <ul>
+      <li><strong>4-5-6</strong> — automatic win. Unbeatable.</li>
+      <li><strong>Trips (e.g. 3-3-3)</strong> — three of a kind. Higher trips beat lower.</li>
+      <li><strong>Point (e.g. 1-2-4)</strong> — two matching dice set a point (1–6). Higher point wins.</li>
+      <li><strong>1-2-3</strong> — automatic loss. Unbeatable loss.</li>
+      <li><strong>No point (e.g. 1-2-5)</strong> — no pair, no special combo. Must re-roll.</li>
+    </ul>
+    <p>Each player rolls up to <strong>3 times</strong> per round to get a valid result. If still no result after 3 rolls, it's a tie — bets returned.</p>
+    <p>Hit <strong>Roll</strong> on your turn. Watch your opponent roll. Highest result wins the pot.</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── UTILITIES ─────────────────────────────────────────────────────────
+const SUITS=['♠','♥','♦','♣'],RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const RED=new Set(['♥','♦']);
+function deck(){const d=[];for(const s of SUITS)for(const r of RANKS)d.push({r,s});return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function cardEl(c,opts={}){
+  if(!c)return'';
+  const isRed=RED.has(c.s);
+  const cls=['card',isRed?'red':'black',opts.sm?'sm':'',opts.xs?'xs':'',opts.back?'back':'',opts.sel?'selected':'',opts.playable?'playable':''].filter(Boolean).join(' ');
+  const style=opts.style||'';
+  const data=opts.data||'';
+  if(opts.back) return `<div class="${cls}" style="${style}" ${data}><div class="top"><div class="rank"></div><div class="suit"></div></div><div class="center"></div><div class="bot"><div class="rank"></div><div class="suit"></div></div></div>`;
+  return `<div class="${cls}" style="${style}" ${data}>
+    <div class="top"><div class="rank">${c.r}</div><div class="suit">${c.s}</div></div>
+    <div class="center">${c.s}</div>
+    <div class="bot"><div class="rank">${c.r}</div><div class="suit">${c.s}</div></div>
+  </div>`;
+}
+
+function fanHTML(cards,opts={}){
+  // Spread cards in a fan
+  const n=cards.length;
+  if(n===0) return '<div class="fan" style="height:110px;"></div>';
+  const maxW=Math.min(420, n*62);
+  const spread=n===1?0:Math.min(52,(maxW-58)/(n-1));
+  let html=`<div class="fan" style="width:${Math.max(62,spread*(n-1)+58)}px;height:${opts.sm?80:110}px;position:relative;">`;
+  for(let i=0;i<n;i++){
+    const angle=n>1?(i/(n-1)-0.5)*Math.min(20,n*3):0;
+    const left=i*spread;
+    const yOff=Math.abs(angle)*0.6;
+    const c=cards[i];
+    const sel=opts.selected&&opts.selected.has(i);
+    const playable=opts.playable;
+    const sm=opts.sm;
+    const cls=['card',c&&RED.has(c.s)?'red':'black',sm?'sm':'',opts.back?'back':'',sel?'selected':'',playable?'playable':''].filter(Boolean).join(' ');
+    const zIndex=sel?50:i;
+    html+=`<div class="${cls}" 
+      style="position:absolute;left:${left}px;bottom:${yOff}px;transform:rotate(${angle}deg);z-index:${zIndex};"
+      data-i="${i}" ${c?`data-r="${c.r}" data-s="${c.s}"`:''}
+    >`;
+    if(!opts.back&&c){
+      html+=`<div class="top"><div class="rank">${c.r}</div><div class="suit">${c.s}</div></div>
+      <div class="center">${c.s}</div>
+      <div class="bot"><div class="rank">${c.r}</div><div class="suit">${c.s}</div></div>`;
+    }
+    html+=`</div>`;
+  }
+  html+=`</div>`;
+  return html;
+}
+
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+    b.classList.toggle('active',['baccarat','holdem','presidents','ceelo'][i]===name);
+  });
+  if(name==='presidents') showHowto('presidents');
+  document.querySelectorAll('.game-wrap').forEach(a=>{
+    a.classList.toggle('active',a.id===`game-${name}`);
+  });
+}
+function showHowto(name){document.getElementById(`howto-${name}`).style.display='flex';}
+function closeHowto(name){document.getElementById(`howto-${name}`).style.display='none';}
+
+
+// ═══════════════════════════════════════════════════
+// PUNTO BANCO BACCARAT
+// ═══════════════════════════════════════════════════
+(function(){
+const root=document.getElementById('bac-root');
+let B={};
+
+function bacVal(c){const v={'A':1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':0,'J':0,'Q':0,'K':0}[c.r];return v;}
+function handVal(cards){return cards.reduce((s,c)=>s+bacVal(c),0)%10;}
+
+function newShoe(){
+  const shoe=[];
+  for(let i=0;i<6;i++) shoe.push(...shuffle(deck()));
+  return shoe;
+}
+
+function startGame(){
+  B={shoe:newShoe(),playerCards:[],bankerCards:[],
+     balance:500,bet:0,betSide:null,phase:'bet',
+     msg:'Place your bet — <em>Player</em>, <em>Banker</em>, or <em>Tie</em>.',
+     result:'',revealStep:0};
+  render();
+}
+
+function addChip(val){
+  if(B.phase!=='bet') return;
+  B.bet=Math.min(B.bet+val,B.balance);
+  render();
+}
+function clearBet(){B.bet=0;render();}
+function setSide(side){B.betSide=side;render();}
+
+async function deal(){
+  if(!B.bet||!B.betSide){B.msg='Set a bet <em>and</em> pick a side first.';render();return;}
+  B.balance-=B.bet;
+  B.phase='dealing';
+  B.playerCards=[];B.bankerCards=[];
+  B.msg='Dealing…';render();
+  await sleep(300);
+
+  // Deal: P B P B
+  for(let i=0;i<2;i++){
+    B.playerCards.push(B.shoe.pop());render();await sleep(400);
+    B.bankerCards.push(B.shoe.pop());render();await sleep(400);
+  }
+
+  const pv=handVal(B.playerCards);
+  const bv=handVal(B.bankerCards);
+
+  // Natural check
+  if(pv>=8||bv>=8){
+    B.msg=`Natural ${Math.max(pv,bv)}!`;render();
+    await sleep(600);
+    showResult();return;
+  }
+
+  // Third card rules
+  let pDraw=false,bDraw=false;
+  if(pv<=5){pDraw=true;}
+
+  if(pDraw){
+    B.msg='Player draws third card…';render();await sleep(500);
+    B.playerCards.push(B.shoe.pop());render();await sleep(400);
+    const p3=bacVal(B.playerCards[2]);
+    const bv2=handVal(B.bankerCards);
+    // Banker third card tableau
+    if(bv2<=2) bDraw=true;
+    else if(bv2===3&&p3!==8) bDraw=true;
+    else if(bv2===4&&[2,3,4,5,6,7].includes(p3)) bDraw=true;
+    else if(bv2===5&&[4,5,6,7].includes(p3)) bDraw=true;
+    else if(bv2===6&&[6,7].includes(p3)) bDraw=true;
+  } else {
+    if(bv<=5) bDraw=true;
+  }
+
+  if(bDraw){
+    B.msg='Banker draws third card…';render();await sleep(500);
+    B.bankerCards.push(B.shoe.pop());render();await sleep(400);
+  }
+
+  showResult();
+}
+
+function showResult(){
+  const pv=handVal(B.playerCards),bv=handVal(B.bankerCards);
+  const tie=pv===bv;
+  const pWin=pv>bv;
+  B.phase='result';
+  if(tie){
+    if(B.betSide==='tie'){B.balance+=B.bet*9;B.result='win';}
+    else{B.balance+=B.bet;B.result='push';}// push on tie for P/B
+    B.msg=`<em>Tie</em> — both score ${pv}.${B.betSide==='tie'?' You win 8:1!':' Bet returned.'}`;
+  } else if(pWin){
+    if(B.betSide==='player'){B.balance+=B.bet*2;B.result='win';}
+    else{B.result='lose';}
+    B.msg=`<em>Player wins</em> ${pv} vs ${bv}.${B.betSide==='player'?' You win!':' You lose.'}`;
+  } else {
+    if(B.betSide==='banker'){B.balance+=Math.floor(B.bet*1.95);B.result='win';}
+    else{B.result='lose';}
+    B.msg=`<em>Banker wins</em> ${bv} vs ${pv}.${B.betSide==='banker'?' You win! (5% commission)':' You lose.'}`;
+  }
+  if(B.balance<=0){B.balance=500;B.msg+=' <em>Reloaded $500.</em>';}
+  render();
+}
+
+function render(){
+  const {playerCards,bankerCards,balance,bet,betSide,phase,msg,result}=B;
+  const pv=handVal(playerCards),bv=handVal(bankerCards);
+  const rColor=result==='win'?'hi':result==='lose'?'re':'wa';
+
+  let html=`
+  <div class="row" style="justify-content:space-between;margin-bottom:0.6rem;">
+    <div class="row" style="gap:0.5rem;">
+      <span class="badge hi">Balance: $${balance}</span>
+      ${bet>0?`<span class="badge wa">Bet: $${bet}</span>`:''}
+      ${betSide?`<span class="badge">Side: ${betSide}</span>`:''}
+    </div>
+    <button class="help-btn" onclick="showHowto('baccarat')">? how to play</button>
+  </div>
+
+  <div class="bac-table">
+    <div class="bac-hand">
+      <div class="bac-hand-label">Player</div>
+      <div class="bac-hand-cards">${playerCards.map(c=>cardEl(c)).join('')}${playerCards.length===0?'<div style="width:58px;height:82px;border:1px dashed rgba(90,191,176,0.15);border-radius:6px;"></div>':''}</div>
+      <div class="bac-score">${playerCards.length?pv:'—'}<small>score</small></div>
+    </div>
+    <div class="bac-vs">vs</div>
+    <div class="bac-hand">
+      <div class="bac-hand-label">Banker</div>
+      <div class="bac-hand-cards">${bankerCards.map(c=>cardEl(c)).join('')}${bankerCards.length===0?'<div style="width:58px;height:82px;border:1px dashed rgba(90,191,176,0.15);border-radius:6px;"></div>':''}</div>
+      <div class="bac-score">${bankerCards.length?bv:'—'}<small>score</small></div>
+    </div>
+  </div>
+
+  <div class="msg ${rColor}">${msg}</div>
+  <div class="divider"></div>`;
+
+  if(phase==='bet'){
+    html+=`
+    <div class="zone-label">Your bet</div>
+    <div class="bet-chips">
+      <div class="chip chip-5" onclick="BAC.chip(5)">$5</div>
+      <div class="chip chip-10" onclick="BAC.chip(10)">$10</div>
+      <div class="chip chip-25" onclick="BAC.chip(25)">$25</div>
+      <div class="chip chip-50" onclick="BAC.chip(50)">$50</div>
+      <div class="bet-display">$${bet}</div>
+      <button class="btn r" onclick="BAC.clearBet()" style="font-size:0.5rem;padding:4px 8px;">Clear</button>
+    </div>
+    <div class="zone-label" style="margin-top:0.6rem;">Your side</div>
+    <div class="action-row">
+      <button class="btn ${betSide==='player'?'hi':''}" onclick="BAC.side('player')" style="${betSide==='player'?'background:rgba(90,191,176,0.15);':''}">Player</button>
+      <button class="btn ${betSide==='banker'?'wa':''}" onclick="BAC.side('banker')" style="${betSide==='banker'?'background:rgba(196,153,62,0.15);':''}">Banker</button>
+      <button class="btn ${betSide==='tie'?'re':''}" onclick="BAC.side('tie')" style="${betSide==='tie'?'background:rgba(196,90,90,0.15);':''}">Tie 8:1</button>
+    </div>
+    <div class="action-row" style="margin-top:0.4rem;">
+      <button class="btn big" onclick="BAC.deal()" ${!bet||!betSide?'disabled':''}>Deal</button>
+    </div>`;
+  } else if(phase==='result'){
+    html+=`<div class="action-row"><button class="btn big" onclick="BAC.next()">Next Hand</button></div>`;
+  }
+
+  root.innerHTML=html;
+}
+
+function next(){B.bet=0;B.betSide=null;B.phase='bet';B.result='';B.msg='Place your bet.';render();}
+window.BAC={chip:addChip,clearBet,side:setSide,deal,next};
+startGame();
+showHowto('baccarat');
+})();
+
+
+// ═══════════════════════════════════════════════════
+// TEXAS HOLD'EM
+// ═══════════════════════════════════════════════════
+(function(){
+const root=document.getElementById('hm-root');
+let H={};
+
+function cRank(c){return{2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,'10':10,J:11,Q:12,K:13,A:14}[c.r]||0;}
+
+function evalHand5(h){
+  const ranks=h.map(cRank).sort((a,b)=>b-a);
+  const suits=h.map(c=>c.s);
+  const flush=suits.every(s=>s===suits[0]);
+  const isStraight=(ranks[0]-ranks[4]===4&&new Set(ranks).size===5)||(JSON.stringify(ranks)==='[14,5,4,3,2]');
+  const sHigh=JSON.stringify(ranks)==='[14,5,4,3,2]'?5:ranks[0];
+  const cnt={};for(const r of ranks)cnt[r]=(cnt[r]||0)+1;
+  const counts=Object.values(cnt).sort((a,b)=>b-a);
+  const tb=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||b[0]-a[0]).map(e=>+e[0]);
+  if(flush&&isStraight)return{rank:sHigh===14?8:7,name:sHigh===14?'Royal Flush':'Straight Flush',tb:[sHigh]};
+  if(counts[0]===4)return{rank:6,name:'Four of a Kind',tb};
+  if(counts[0]===3&&counts[1]===2)return{rank:5,name:'Full House',tb};
+  if(flush)return{rank:4,name:'Flush',tb:ranks};
+  if(isStraight)return{rank:3,name:'Straight',tb:[sHigh]};
+  if(counts[0]===3)return{rank:2,name:'Three of a Kind',tb};
+  if(counts[0]===2&&counts[1]===2)return{rank:1,name:'Two Pair',tb};
+  if(counts[0]===2)return{rank:0.5,name:'One Pair',tb};
+  return{rank:0,name:'High Card',tb:ranks};
+}
+function bestHand(cards){
+  function combos(a,k){if(k===0)return[[]];if(a.length===k)return[a];const[h,...t]=a;return[...combos(t,k-1).map(c=>[h,...c]),...combos(t,k)];}
+  if(cards.length<5)return{rank:0,name:'High Card',tb:[]};
+  let best={rank:-1,tb:[],best5:[]};
+  for(const h of combos(cards,5)){const e=evalHand5(h);if(e.rank>best.rank||(e.rank===best.rank&&cmpArr(e.tb,best.tb)>0)){best={...e,best5:h};}}
+  return best;
+}
+function cmpArr(a,b){for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i])return a[i]-b[i];return 0;}
+
+function newHand(){
+  const d=shuffle(deck());
+  const players=[
+    {name:'You',chips:H.chips||1000,cards:[],bet:0,folded:false,allIn:false,isHuman:true,action:''},
+    {name:'Alice',chips:H.ops?H.ops[0]:1000,cards:[],bet:0,folded:false,allIn:false,isHuman:false,action:''},
+    {name:'Bob',chips:H.ops?H.ops[1]:1000,cards:[],bet:0,folded:false,allIn:false,isHuman:false,action:''},
+    {name:'Carol',chips:H.ops?H.ops[2]:1000,cards:[],bet:0,folded:false,allIn:false,isHuman:false,action:''},
+  ];
+  for(let i=0;i<2;i++)for(const p of players)p.cards.push(d.pop());
+  H={players,deck:d,community:[],pot:0,street:'preflop',dealer:H.dealer!==undefined?(H.dealer+1)%4:0,
+     currentBet:10,acting:0,phase:'betting',msg:'Your turn.',lastRaise:10,actedSet:new Set(),chips:players[0].chips,ops:[players[1].chips,players[2].chips,players[3].chips]};
+  const sb=H.players[(H.dealer+1)%4],bb=H.players[(H.dealer+2)%4];
+  sb.chips-=5;sb.bet=5;H.pot+=5;
+  bb.chips-=10;bb.bet=10;H.pot+=10;
+  H.acting=(H.dealer+3)%4;
+  render();
+  if(!H.players[H.acting].isHuman) setTimeout(aiAct,700);
+}
+
+function aiAct(){
+  const p=H.players[H.acting];if(p.folded||p.isHuman)return;
+  const allC=[...p.cards,...H.community];
+  const hand=bestHand(allC);
+  const toCall=H.currentBet-p.bet;
+  const str=hand.rank+(hand.tb[0]||0)/20;
+  let act,amt=0;
+  if(H.community.length===0){
+    const r1=cRank(p.cards[0]),r2=cRank(p.cards[1]);
+    const pf=(r1+r2)/28+(p.cards[0].s===p.cards[1].s?0.1:0)+(r1===r2?0.3:0);
+    if(pf>0.75&&Math.random()>0.35){act='raise';amt=H.currentBet*2;}
+    else if(pf>0.45||toCall===0){act=toCall>0?'call':'check';}
+    else{act=Math.random()<0.15?'call':'fold';}
+  } else {
+    if(str>4&&Math.random()>0.4){act='raise';amt=Math.min(H.currentBet*2,p.chips+p.bet);}
+    else if(str>2||toCall===0||Math.random()>0.6){act=toCall>0?'call':'check';}
+    else act='fold';
+  }
+  if(act==='raise'&&amt<=H.currentBet)act='call';
+  if(act==='call'&&toCall===0)act='check';
+  p.action=act.toUpperCase()+(act==='raise'?` $${amt}`:'');
+  if(act==='fold')p.folded=true;
+  else if(act==='call'){const c=Math.min(toCall,p.chips);p.chips-=c;p.bet+=c;H.pot+=c;}
+  else if(act==='raise'){const add=Math.min(amt,p.chips+p.bet)-p.bet;p.chips-=add;H.pot+=add;p.bet+=add;H.currentBet=p.bet;H.lastRaise=add;H.actedSet=new Set([H.acting]);}
+  H.actedSet.add(H.acting);
+  advanceAct();
+}
+
+function humanAct(act,amt){
+  const p=H.players[0];const toCall=H.currentBet-p.bet;
+  if(act==='fold'){p.folded=true;p.action='FOLD';}
+  else if(act==='check'){p.action='CHECK';}
+  else if(act==='call'){const c=Math.min(toCall,p.chips);p.chips-=c;p.bet+=c;H.pot+=c;p.action='CALL';}
+  else if(act==='raise'){const add=Math.min(amt,p.chips+p.bet)-p.bet;p.chips-=add;H.pot+=add;p.bet+=add;H.currentBet=p.bet;H.lastRaise=add;H.actedSet=new Set([0]);p.action=`RAISE $${p.bet}`;}
+  else if(act==='allin'){H.pot+=p.chips;p.bet+=p.chips;if(p.bet>H.currentBet){H.currentBet=p.bet;H.actedSet=new Set([0]);}p.chips=0;p.allIn=true;p.action='ALL IN';}
+  H.actedSet.add(0);
+  advanceAct();
+}
+
+function advanceAct(){
+  const active=H.players.filter(p=>!p.folded&&!p.allIn);
+  const allActed=active.every(p=>H.actedSet.has(H.players.indexOf(p)));
+  const allCalled=active.every(p=>p.bet===H.currentBet);
+  if(active.length<=1||allActed&&allCalled){nextStreet();}
+  else{
+    let next=(H.acting+1)%4,tries=0;
+    while((H.players[next].folded||H.players[next].allIn)&&tries<4){next=(next+1)%4;tries++;}
+    H.acting=next;render();
+    if(!H.players[next].isHuman)setTimeout(()=>{aiAct();render();},650);
+  }
+}
+
+function nextStreet(){
+  for(const p of H.players){p.bet=0;p.action='';}
+  H.currentBet=0;H.actedSet=new Set();
+  H.acting=(H.dealer+1)%4;while(H.players[H.acting].folded)H.acting=(H.acting+1)%4;
+  const alive=H.players.filter(p=>!p.folded);
+  if(alive.length===1){alive[0].chips+=H.pot;H.msg=`${alive[0].name} wins $${H.pot}!`;H.phase='over';render();return;}
+  if(H.street==='preflop'){H.street='flop';H.deck.pop();H.community.push(H.deck.pop(),H.deck.pop(),H.deck.pop());}
+  else if(H.street==='flop'){H.street='turn';H.deck.pop();H.community.push(H.deck.pop());}
+  else if(H.street==='turn'){H.street='river';H.deck.pop();H.community.push(H.deck.pop());}
+  else{showdown();return;}
+  render();if(!H.players[H.acting].isHuman)setTimeout(()=>{aiAct();render();},700);
+}
+
+function showdown(){
+  H.phase='showdown';
+  const alive=H.players.filter(p=>!p.folded);
+  let winner=null,bR=-1,bT=[];
+  for(const p of alive){const h=bestHand([...p.cards,...H.community]);p._hand=h;if(h.rank>bR||(h.rank===bR&&cmpArr(h.tb,bT)>0)){winner=p;bR=h.rank;bT=h.tb;}}
+  winner.chips+=H.pot;
+  H.msg=`${winner.name} wins $${H.pot} with <em>${winner._hand.name}</em>!`;
+  H.phase='over';render();
+}
+
+function render(){
+  const {players,community,pot,street,acting,phase,msg,currentBet}=H;
+  const you=players[0];const toCall=Math.max(0,currentBet-you.bet);
+  const canCheck=toCall===0;
+
+  let html=`
+  <div class="row" style="justify-content:space-between;margin-bottom:0.5rem;">
+    <div class="row" style="gap:0.5rem;">
+      <span class="badge hi">Pot $${pot}</span>
+      <span class="badge">${street.toUpperCase()}</span>
+      ${currentBet>0?`<span class="badge wa">Bet $${currentBet}</span>`:''}
+    </div>
+    <button class="help-btn" onclick="showHowto('holdem')">? how to play</button>
+  </div>
+
+  <div class="pres-opps">
+  ${players.slice(1).map(p=>`
+    <div class="pres-opp">
+      <div class="opp-name-sm">${p.name} · $${p.chips}${p.folded?' · folded':''}</div>
+      <div class="opp-cards-sm">${phase==='over'&&!p.folded?p.cards.map(c=>cardEl(c,{sm:true})).join(''):p.cards.map(()=>cardEl({r:'?',s:'?'},{sm:true,back:true})).join('')}</div>
+      <div style="font-size:0.5rem;color:var(--dim);margin-top:2px;">${p.action}</div>
+      ${p._hand&&phase==='over'?`<div style="font-size:0.48rem;color:var(--teal);margin-top:1px;">${p._hand.name}</div>`:''}
+    </div>`).join('')}
+  </div>
+
+  <div class="zone-label">Community cards</div>
+  <div class="zone" style="gap:6px;min-height:96px;">
+    ${community.map(c=>cardEl(c)).join('')}
+    ${community.length===0?'<span style="font-size:0.5rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;">Waiting for flop</span>':''}
+  </div>
+
+  <div class="divider"></div>
+  <div class="fan-label">Your hand · $${you.chips}${you.bet>0?` · in $${you.bet}`:''}</div>
+  ${fanHTML(you.cards,{selected:new Set(),playable:false})}
+  ${you._hand&&phase==='over'?`<div style="font-family:'EB Garamond',serif;font-size:0.95rem;color:var(--teal);margin-top:4px;">${you._hand.name}</div>`:''}
+  <div class="msg" style="margin-top:0.6rem;">${msg}</div>`;
+
+  if(phase==='betting'&&acting===0&&!you.folded){
+    html+=`<div class="action-row" style="margin-top:0.4rem;">
+      ${canCheck?`<button class="btn" onclick="HM.act('check')">Check</button>`:`<button class="btn w" onclick="HM.act('call')">Call $${toCall}</button>`}
+      <button class="btn r" onclick="HM.act('fold')">Fold</button>
+      <input type="number" class="bet-input" id="hm-r" value="${Math.min((currentBet||10)*2,you.chips+you.bet)}" min="${currentBet+1}" max="${you.chips+you.bet}">
+      <button class="btn" onclick="HM.act('raise',+document.getElementById('hm-r').value)">Raise</button>
+      <button class="btn" onclick="HM.act('allin')">All In</button>
+    </div>`;
+  }
+  if(phase==='over'){html+=`<div class="action-row" style="margin-top:0.6rem;"><button class="btn" onclick="HM.newHand()">New Hand</button></div>`;}
+  root.innerHTML=html;
+}
+
+window.HM={newHand,act:humanAct};
+newHand();
+})();
+
+
+// ═══════════════════════════════════════════════════
+// PRESIDENTS & ASSHOLES
+// ═══════════════════════════════════════════════════
+(function(){
+const root=document.getElementById('pr-root');
+let G={};
+
+function pVal(c){return{3:3,4:4,5:5,6:6,7:7,8:8,9:9,'10':10,J:11,Q:12,K:13,A:14,2:15}[c.r]||0;}
+const ROLES=['President','Vice Pres.','Neutral','Vice Ass.','Asshole'];
+const RP_CLS=['rp-p','rp-v','rp-n','rp-v','rp-a'];
+
+function newGame(){
+  const d=shuffle(deck());
+  const players=[
+    {name:'You',cards:[],isHuman:true,role:null,out:false,place:null,action:''},
+    {name:'Alice',cards:[],isHuman:false,role:null,out:false,place:null,action:''},
+    {name:'Bob',cards:[],isHuman:false,role:null,out:false,place:null,action:''},
+    {name:'Carol',cards:[],isHuman:false,role:null,out:false,place:null,action:''},
+  ];
+  for(let i=0;i<52;i++)players[i%4].cards.push(d[i]);
+  for(const p of players)p.cards.sort((a,b)=>pVal(a)-pVal(b));
+  let first=players.findIndex(p=>p.cards.some(c=>c.r==='3'&&c.s==='♣'));
+  if(first===-1)first=0;
+  G={players,pile:[],pileCount:0,pileMinVal:0,acting:first,
+     finishOrder:[],phase:'playing',sel:new Set(),msg:'',revolution:false,passes:0,sortBy:'rank'};
+  G.msg=first===0?'You lead — select cards and hit Play.':'Waiting for '+players[first].name+'…';
+  render();
+  if(!players[first].isHuman)setTimeout(aiTurn,700);
+}
+
+function sortHand(by){
+  G.sortBy=by;
+  const suitOrder={'♠':0,'♥':1,'♦':2,'♣':3};
+  if(by==='rank'){
+    G.players[0].cards.sort((a,b)=>pVal(a)-pVal(b));
+  } else {
+    G.players[0].cards.sort((a,b)=>{
+      const sd=suitOrder[a.s]-suitOrder[b.s];
+      return sd!==0?sd:pVal(a)-pVal(b);
+    });
+  }
+  G.sel=new Set();
+  render();
+}
+
+function toggleCard(i){
+  if(G.acting!==0||G.phase!=='playing')return;
+  G.sel.has(i)?G.sel.delete(i):G.sel.add(i);
+  render();
+}
+
+function canPlay(cards){
+  if(!cards.length)return false;
+  const v=pVal(cards[0]);
+  if(!cards.every(c=>pVal(c)===v))return false;// all same rank
+  if(G.pileCount===0)return true;
+  if(cards.length!==G.pileCount)return false;
+  return G.revolution?v<G.pileMinVal:v>G.pileMinVal;
+}
+
+function humanPlay(){
+  const cards=[...G.sel].sort((a,b)=>a-b).map(i=>G.players[0].cards[i]);
+  if(!canPlay(cards)){G.msg='<em>Invalid</em> — pick the same count as the pile, ranking higher.';render();return;}
+  doPlay(0,cards);
+}
+function humanPass(){
+  if(G.pileCount===0){G.msg="<em>Can't pass</em> when leading — play something.";render();return;}
+  doPass(0);
+}
+
+function doPlay(pi,cards){
+  const p=G.players[pi];
+  for(const c of cards){const i=p.cards.findIndex(x=>x.r===c.r&&x.s===c.s);if(i!==-1)p.cards.splice(i,1);}
+  G.pile=cards;G.pileCount=cards.length;G.pileMinVal=pVal(cards[0]);G.passes=0;G.sel=new Set();
+  p.action=cards.map(c=>c.r+c.s).join(' ');
+  // Revolution
+  if(cards.length>=4&&cards.every(c=>c.r===cards[0].r)){G.revolution=!G.revolution;G.pile=[];G.pileCount=0;G.pileMinVal=0;G.msg=`<em>Revolution!</em> Card order ${G.revolution?'reversed':'restored'}.`;}
+  else if(cards.some(c=>c.r==='2')){G.pile=[];G.pileCount=0;G.pileMinVal=0;G.msg=`${p.name} clears with a <em>2</em>!`;}
+  else{G.msg=`${p.name} plays <em>${cards.map(c=>c.r+c.s).join(' ')}</em>.`;}
+  if(p.cards.length===0){p.out=true;p.place=G.finishOrder.length;G.finishOrder.push(pi);G.msg+=` ${p.name} is out!`;
+    if(G.finishOrder.length>=3){const last=G.players.findIndex(x=>!x.out);G.players[last].out=true;G.players[last].place=3;G.finishOrder.push(last);
+      G.players.forEach((pp,i)=>pp.role=G.finishOrder.indexOf(i));G.phase='roundover';render();return;}}
+  nextActing(pi);
+}
+
+function doPass(pi){
+  G.passes++;G.players[pi].action='PASS';
+  const active=G.players.filter(p=>!p.out).length;
+  if(G.passes>=active-1){G.pile=[];G.pileCount=0;G.pileMinVal=0;G.passes=0;G.msg='Pile cleared — <em>lead again</em>.';render();if(!G.players[G.acting].isHuman)setTimeout(aiTurn,500);}
+  else nextActing(pi);
+}
+
+function nextActing(from){
+  let next=(from+1)%4,t=0;
+  while(G.players[next].out&&t<4){next=(next+1)%4;t++;}
+  G.acting=next;render();
+  if(!G.players[next].isHuman)setTimeout(aiTurn,550);
+}
+
+function aiTurn(){
+  const p=G.players[G.acting];if(p.isHuman||p.out)return;
+  if(G.pileCount===0){
+    const lowest=p.cards[0];
+    const same=p.cards.filter(c=>pVal(c)===pVal(lowest));
+    doPlay(G.acting,same.length>=2?same.slice(0,2):[lowest]);
+  } else {
+    const cnt=G.pileCount,minV=G.pileMinVal;
+    const groups={};
+    for(const c of p.cards){const v=pVal(c);if(!groups[v])groups[v]=[];groups[v].push(c);}
+    const keys=Object.keys(groups).map(Number).sort((a,b)=>a-b);
+    let played=false;
+    for(const k of keys){
+      if(groups[k].length>=cnt){
+        const hand=groups[k].slice(0,cnt);
+        if(canPlay(hand)){
+          if(k===15&&keys.some(kk=>kk<15&&groups[kk].length>=cnt&&canPlay(groups[kk].slice(0,cnt))))continue;
+          doPlay(G.acting,hand);played=true;break;
+        }
+      }
+    }
+    if(!played)doPass(G.acting);
+  }
+}
+
+function render(){
+  const {players,pile,pileCount,pileMinVal,acting,phase,msg,revolution,finishOrder,sel}=G;
+  const you=players[0];
+
+  let html=`
+  <div class="row" style="justify-content:space-between;margin-bottom:0.5rem;">
+    <div class="row" style="gap:0.5rem;">
+      <span class="badge">Pile: ${pile.length?pile.map(c=>c.r+c.s).join(' '):'empty'}</span>
+      <span class="badge">${pileCount?`Play ${pileCount} × rank ${G.revolution?'<':'>'} ${pileMinVal}`:'Lead anything'}</span>
+      ${revolution?'<span class="badge re">Revolution</span>':''}
+    </div>
+    <button class="help-btn" onclick="showHowto('presidents')">? how to play</button>
+  </div>
+
+  <div class="pres-opps">
+  ${players.slice(1).map(p=>`
+    <div class="pres-opp">
+      <div class="opp-name-sm">${p.name}${p.out?` · out`:` · ${p.cards.length} cards`}</div>
+      <div class="opp-cards-sm">${p.out?'':p.cards.map(()=>cardEl({r:'',s:''},{xs:true,back:true})).join('')}</div>
+      <div style="font-size:0.5rem;color:var(--teal);margin-top:2px;">${p.action}</div>
+      ${p.role!==null&&phase==='roundover'?`<div class="rank-pill ${RP_CLS[Math.min(p.role,4)]}">${ROLES[Math.min(p.role,4)]}</div>`:''}
+    </div>`).join('')}
+  </div>
+
+  <div class="zone-label">Pile</div>
+  <div class="zone" style="gap:5px;margin-bottom:0.6rem;min-height:92px;">
+    ${pile.map(c=>cardEl(c)).join('')}
+    ${pile.length===0?'<span style="font-size:0.5rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;">Empty — lead</span>':''}
+  </div>
+
+  <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:4px;">
+    <div class="fan-label" style="margin-bottom:0;">Your hand (${you.cards.length} cards) — <span style="color:var(--teal);">click to select</span></div>
+    <div style="margin-left:auto;display:flex;gap:4px;">
+      <button onclick="PR.sort('rank')" style="font-family:'IBM Plex Mono',monospace;font-size:0.48rem;letter-spacing:0.1em;text-transform:uppercase;padding:3px 8px;border:1px solid ${G.sortBy==='rank'?'var(--teal)':'var(--border)'};color:${G.sortBy==='rank'?'var(--teal)':'var(--dim)'};background:${G.sortBy==='rank'?'rgba(90,191,176,0.1)':'transparent'};cursor:pointer;">By Rank</button>
+      <button onclick="PR.sort('suit')" style="font-family:'IBM Plex Mono',monospace;font-size:0.48rem;letter-spacing:0.1em;text-transform:uppercase;padding:3px 8px;border:1px solid ${G.sortBy==='suit'?'var(--teal)':'var(--border)'};color:${G.sortBy==='suit'?'var(--teal)':'var(--dim)'};background:${G.sortBy==='suit'?'rgba(90,191,176,0.1)':'transparent'};cursor:pointer;">By Suit</button>
+    </div>
+  </div>
+  ${fanHTML(you.cards,{selected:sel,playable:phase==='playing'&&acting===0&&!you.out})}
+  ${you.role!==null&&phase==='roundover'?`<div style="margin-top:6px;"><span class="rank-pill ${RP_CLS[Math.min(you.role,4)]}">${ROLES[Math.min(you.role,4)]}</span></div>`:''}
+  <div class="msg" style="margin-top:0.6rem;">${msg}</div>`;
+
+  if(phase==='playing'&&acting===0&&!you.out){
+    html+=`<div class="action-row">
+      <button class="btn" onclick="PR.play()" ${sel.size===0?'disabled':''}>Play (${sel.size} card${sel.size!==1?'s':''})</button>
+      ${pileCount>0?`<button class="btn w" onclick="PR.pass()">Pass</button>`:''}
+    </div>`;
+  }
+  if(phase==='roundover'){
+    html+=`<div class="action-row" style="margin-top:0.6rem;"><button class="btn" onclick="PR.newGame()">New Round</button></div>`;
+  }
+
+  root.innerHTML=html;
+  if(phase==='playing'&&acting===0&&!you.out){
+    root.querySelectorAll('.fan .card').forEach(el=>{
+      el.addEventListener('click',()=>PR.toggle(+el.dataset.i));
+    });
+  }
+}
+
+window.PR={newGame,play:humanPlay,pass:humanPass,toggle:toggleCard,sort:sortHand};
+newGame();
+})();
+
+
+// ═══════════════════════════════════════════════════
+// C-LO (CEELO)
+// ═══════════════════════════════════════════════════
+(function(){
+const root=document.getElementById('cl-root');
+let C={};
+
+function rollDie(){return Math.floor(Math.random()*6)+1;}
+function rollThree(){return[rollDie(),rollDie(),rollDie()];}
+
+// Returns {type:'win'/'loss'/'trips'/'point'/'reroll', value, label}
+function evalRoll(dice){
+  const d=[...dice].sort((a,b)=>a-b);
+  if(d[0]===4&&d[1]===5&&d[2]===6)return{type:'win',value:100,label:'4-5-6 ★'};
+  if(d[0]===1&&d[1]===2&&d[2]===3)return{type:'loss',value:-1,label:'1-2-3 ✗'};
+  if(d[0]===d[1]&&d[1]===d[2])return{type:'trips',value:d[0]+50,label:`Trips ${d[0]}`};
+  if(d[0]===d[1])return{type:'point',value:d[2],label:`Point ${d[2]}`};
+  if(d[1]===d[2])return{type:'point',value:d[2],label:`Point ${d[2]}`};
+  if(d[0]===d[2])return{type:'point',value:d[0],label:`Point ${d[1]}`};
+  return{type:'reroll',value:0,label:'No point — reroll'};
+}
+
+function beats(a,b){
+  if(!a||a.type==='reroll')return false;
+  if(!b||b.type==='reroll')return true;
+  if(a.type==='win')return b.type!=='win';
+  if(b.type==='win')return false;
+  if(a.type==='loss')return false;
+  if(b.type==='loss')return a.type!=='loss';
+  return a.value>b.value;
+}
+
+function newGame(){
+  C={balance:200,opBal:200,bet:0,phase:'bet',
+     playerDice:null,opDice:null,playerResult:null,opResult:null,
+     playerRolls:0,opRolls:0,rolling:false,
+     msg:'Set your bet and roll. Best result wins the pot.',result:''};
+  render();
+}
+
+function addBet(v){if(C.phase!=='bet')return;C.bet=Math.min(C.bet+v,C.balance,100);render();}
+function clearBet(){C.bet=0;render();}
+
+async function playerRoll(){
+  if(C.rolling)return;
+  if(C.phase==='bet'){
+    if(C.bet===0){C.msg='Set a bet first.';render();return;}
+    C.phase='player';C.playerRolls=0;C.playerResult=null;
+    C.balance-=C.bet;C.msg='Roll the dice!';render();
+  }
+  if(C.phase!=='player')return;
+  if(C.playerRolls>=3&&C.playerResult&&C.playerResult.type!=='reroll'){C.msg='You already have a result — waiting for opponent.';render();return;}
+  C.rolling=true;
+  C.playerDice=['?','?','?'];render();
+  await sleep(500);
+  const dice=rollThree();
+  C.playerDice=dice;
+  C.playerRolls++;
+  const res=evalRoll(dice);
+  C.playerResult=res;
+  C.rolling=false;
+  if(res.type==='reroll'&&C.playerRolls<3){C.msg=`<em>${res.label}</em> — roll again (${3-C.playerRolls} left).`;}
+  else if(res.type==='reroll'){C.msg=`No result after 3 rolls — tie.`;C.phase='tie';render();await opTurn();return;}
+  else{C.msg=`You rolled <em>${res.label}</em>. Now the opponent rolls.`;}
+  C.phase='waiting';render();
+  await opTurn();
+}
+
+async function opTurn(){
+  await sleep(600);
+  C.opRolls=0;C.opResult=null;C.opDice=null;
+  let res;
+  for(let i=0;i<3;i++){
+    C.opDice=['?','?','?'];render();await sleep(450);
+    const dice=rollThree();C.opDice=dice;C.opRolls++;
+    res=evalRoll(dice);render();await sleep(350);
+    if(res.type!=='reroll')break;
+  }
+  C.opResult=res;
+  resolve();
+}
+
+function resolve(){
+  if(C.phase==='tie'||(!C.playerResult&&!C.opResult)){
+    C.balance+=C.bet;C.result='push';C.msg='<em>Tie</em> — bet returned.';C.phase='result';render();return;
+  }
+  const pWin=beats(C.playerResult,C.opResult);
+  const tie=!beats(C.playerResult,C.opResult)&&!beats(C.opResult,C.playerResult);
+  if(tie){C.balance+=C.bet;C.result='push';C.msg=`<em>Tie</em> — both ${C.playerResult?.label||'no result'}. Bet returned.`;}
+  else if(pWin){C.balance+=C.bet*2;C.result='win';C.msg=`<em>You win!</em> ${C.playerResult.label} beats ${C.opResult?.label||'no result'}. +$${C.bet}`;}
+  else{C.result='lose';C.msg=`<em>Opponent wins.</em> ${C.opResult?.label||'?'} beats ${C.playerResult?.label||'no result'}. -$${C.bet}`;}
+  if(C.balance<=0){C.balance=200;C.msg+=' <em>Reloaded $200.</em>';}
+  C.phase='result';render();
+}
+
+function dieHTML(val,cls=''){
+  // Pip positions for each face [cx,cy] as fractions of 64px die
+  const pips={
+    1:[[32,32]],
+    2:[[18,18],[46,46]],
+    3:[[18,18],[32,32],[46,46]],
+    4:[[18,18],[46,18],[18,46],[46,46]],
+    5:[[18,18],[46,18],[32,32],[18,46],[46,46]],
+    6:[[18,14],[46,14],[18,32],[46,32],[18,50],[46,50]]
+  };
+  if(val==='?'){
+    return `<div class="die ${cls}"><svg width="64" height="64" viewBox="0 0 64 64">
+      <rect x="2" y="2" width="60" height="60" rx="10" fill="#1a1714" stroke="#4a4035" stroke-width="2"/>
+      <text x="32" y="38" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="18" fill="#4a4035">?</text>
+    </svg></div>`;
+  }
+  const dots=(pips[val]||[]).map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="5" fill="#1a1512"/>`).join('');
+  return `<div class="die ${cls}"><svg width="64" height="64" viewBox="0 0 64 64">
+    <rect x="2" y="2" width="60" height="60" rx="10" fill="#f0ebe0" stroke="#c0b8a8" stroke-width="2"/>
+    ${dots}
+  </svg></div>`;
+}
+
+function render(){
+  const{balance,opBal,bet,phase,playerDice,opDice,playerResult,opResult,playerRolls,opRolls,msg,result}=C;
+  const rCls=result==='win'?'hi':result==='lose'?'re':result==='push'?'wa':'';
+
+  let html=`
+  <div class="row" style="justify-content:space-between;margin-bottom:0.5rem;">
+    <div class="row" style="gap:0.5rem;">
+      <span class="badge hi">You: $${balance}</span>
+      <span class="badge">Opponent: $${200}</span>
+      ${bet>0?`<span class="badge wa">Pot: $${bet*2}</span>`:''}
+    </div>
+    <button class="help-btn" onclick="showHowto('ceelo')">? how to play</button>
+  </div>
+
+  <div class="divider"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:0.8rem 0;">
+    <div>
+      <div class="zone-label">Opponent dice ${opRolls>0?`(roll ${opRolls})`:''}</div>
+      <div class="zone" style="min-height:80px;gap:8px;flex-direction:column;align-items:center;">
+        <div class="row" style="gap:8px;justify-content:center;">
+          ${opDice?opDice.map(v=>dieHTML(v,opResult&&opResult.type!=='reroll'&&opResult.type!=='loss'?'highlight':opResult&&opResult.type==='loss'?'bad':'')).join(''):
+          '<div style="font-size:0.5rem;color:var(--dim);letter-spacing:0.1em;text-transform:uppercase;">Waiting</div>'}
+        </div>
+        ${opResult&&opResult.type!=='reroll'?`<div style="font-size:0.7rem;color:var(--warm);">${opResult.label}</div>`:''}
+      </div>
+    </div>
+    <div>
+      <div class="zone-label">Your dice ${playerRolls>0?`(roll ${playerRolls})`:''}</div>
+      <div class="zone" style="min-height:80px;gap:8px;flex-direction:column;align-items:center;">
+        <div class="row" style="gap:8px;justify-content:center;">
+          ${playerDice?playerDice.map(v=>dieHTML(v,playerResult&&playerResult.type!=='reroll'&&playerResult.type!=='loss'?'highlight':playerResult&&playerResult.type==='loss'?'bad':'')).join(''):
+          '<div style="font-size:0.5rem;color:var(--dim);letter-spacing:0.1em;text-transform:uppercase;">Not rolled</div>'}
+        </div>
+        ${playerResult&&playerResult.type!=='reroll'?`<div style="font-size:0.7rem;color:var(--teal);">${playerResult.label}</div>`:''}
+      </div>
+    </div>
+  </div>
+
+  <div class="msg ${rCls}" style="margin:0.5rem 0;">${msg}</div>
+  <div class="divider"></div>`;
+
+  if(phase==='bet'){
+    html+=`
+    <div class="zone-label">Your bet</div>
+    <div class="bet-chips" style="margin-bottom:0.6rem;">
+      <div class="chip chip-5" onclick="CL.bet(5)">$5</div>
+      <div class="chip chip-10" onclick="CL.bet(10)">$10</div>
+      <div class="chip chip-25" onclick="CL.bet(25)">$25</div>
+      <div class="chip chip-50" onclick="CL.bet(50)">$50</div>
+      <div class="bet-display">$${bet}</div>
+      <button class="btn r" onclick="CL.clear()" style="font-size:0.5rem;padding:4px 8px;">Clear</button>
+    </div>
+    <button class="btn big" onclick="CL.roll()" ${bet===0?'disabled':''}>Roll Dice</button>`;
+  } else if(phase==='player'){
+    const rollsLeft=3-playerRolls;
+    html+=`<button class="btn big" onclick="CL.roll()" ${playerResult&&playerResult.type!=='reroll'||C.rolling?'disabled':''}>
+      ${playerResult&&playerResult.type!=='reroll'?'Locked In':(rollsLeft<3?'Roll ('+rollsLeft+' left)':'Roll')}
+    </button>`;
+  } else if(phase==='result'){
+    html+=`<div class="action-row" style="margin-top:0.4rem;"><button class="btn big" onclick="CL.newGame()">New Round</button></div>`;
+  }
+
+  root.innerHTML=html;
+}
+
+window.CL={bet:addBet,clear:clearBet,roll:playerRoll,newGame};
+newGame();
+showHowto('ceelo');
+})();
+
+// Open baccarat howto on load
+showHowto('baccarat');
+</script>
+</body>
+</html>
